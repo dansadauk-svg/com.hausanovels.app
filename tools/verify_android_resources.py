@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate HausaNovels v2.1.8 seamless WebView source before Gradle starts."""
+"""Validate HausaNovels v2.1.9 seamless WebView source before Gradle starts."""
 from pathlib import Path
 import re
 import sys
@@ -48,6 +48,9 @@ if launcher_source.exists():
     for required_navigation_code in (
         "registerOnBackInvokedCallback",
         "unregisterOnBackInvokedCallback",
+        "FLAG_SECURE",
+        "HausaNovelsSecurity",
+        "READER_PROTECTION_SCRIPT",
         "handleBackNavigation",
         "webView.canGoBack()",
         "back_again_to_exit",
@@ -59,8 +62,8 @@ app_gradle_text = APP_GRADLE.read_text(errors="replace")
 for required in (
     f'namespace "{EXPECTED_PACKAGE}"',
     f'applicationId "{EXPECTED_PACKAGE}"',
-    'versionCode 218',
-    'versionName "2.1.8"',
+    'versionCode 219',
+    'versionName "2.1.9"',
 ):
     if required not in app_gradle_text:
         errors.append(f"Missing Gradle setting: {required}")
@@ -168,4 +171,4 @@ if errors:
         print(error, file=sys.stderr)
     raise SystemExit(1)
 
-print("HausaNovels v2.1.8 seamless WebView package, manifest and Android resources verified.")
+print("HausaNovels v2.1.9 seamless WebView package, manifest and Android resources verified.")

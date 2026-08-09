@@ -17,6 +17,8 @@ import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.CookieManager;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
@@ -45,7 +47,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 public final class SplashActivity extends Activity {
     private static final String TAG = "HausaNovelsApp";
     private static final String HOME_URL = "https://hausanovels.ng/?utm_source=android&app=1";
-    private static final String APP_USER_AGENT = "HausaNovelsApp/2.1.8";
+    private static final String APP_USER_AGENT = "HausaNovelsApp/2.1.9";
     private static final int FILE_CHOOSER_REQUEST_CODE = 7001;
     private static final long MIN_SPLASH_MS = 1600L;
     private static final long HIDE_DELAY_MS = 180L;
@@ -75,6 +77,29 @@ public final class SplashActivity extends Activity {
     private boolean edgeSwipeTracking;
     private boolean edgeSwipeHandled;
     private OnBackInvokedCallback backInvokedCallback;
+    private boolean readerProtectionEnabled;
+
+    private static final String READER_PROTECTION_SCRIPT =
+            "(function(){try{"
+                    + "var body=document.body;"
+                    + "var reader=!!(document.querySelector('[data-hn-reader],.hn-reader-shell,.hn-reader-content,.hn-complete-book-shell')"
+                    + "||(body&&body.classList&&(body.classList.contains('single-hn_chapter')||body.classList.contains('hn-reader-page'))));"
+                    + "if(window.HausaNovelsSecurity&&window.HausaNovelsSecurity.setReaderProtected){window.HausaNovelsSecurity.setReaderProtected(reader);}"
+                    + "var sid='hn-android-reader-protection';var style=document.getElementById(sid);"
+                    + "if(reader){"
+                    + "if(!style){style=document.createElement('style');style.id=sid;style.textContent='"
+                    + ".hn-reader-shell,.hn-reader-shell *,.hn-reader-content,.hn-reader-content *{"
+                    + "-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;}"
+                    + ".hn-reader-shell input,.hn-reader-shell textarea,.hn-reader-shell select{"
+                    + "-webkit-user-select:text!important;user-select:text!important;}';document.head.appendChild(style);}"
+                    + "if(!window.__hnReaderProtectionInstalled){"
+                    + "window.__hnReaderProtectionInstalled=true;"
+                    + "window.__hnReaderBlock=function(e){if(document.querySelector('[data-hn-reader],.hn-reader-shell,.hn-reader-content')){e.preventDefault();e.stopPropagation();return false;}};"
+                    + "['copy','cut','contextmenu','selectstart','dragstart'].forEach(function(n){document.addEventListener(n,window.__hnReaderBlock,true);});"
+                    + "}"
+                    + "if(window.getSelection){try{window.getSelection().removeAllRanges();}catch(ignore){}}"
+                    + "}else if(style){style.remove();}"
+                    + "return reader;}catch(e){return false;}})();";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -121,6 +146,7 @@ public final class SplashActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        setReaderProtection(false);
         unregisterSystemBackNavigation();
         handler.removeCallbacksAndMessages(null);
         if (filePathCallback != null) {
@@ -238,6 +264,8 @@ public final class SplashActivity extends Activity {
         webView.setHorizontalScrollBarEnabled(false);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setOnTouchListener(this::handleSwipeBackGesture);
+        webView.setOnLongClickListener(view -> readerProtectionEnabled);
+        webView.addJavascriptInterface(new ReaderSecurityBridge(), "HausaNovelsSecurity");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -330,6 +358,7 @@ public final class SplashActivity extends Activity {
 
             @Override
             public void onPageCommitVisible(WebView view, String url) {
+                applyReaderProtectionForCurrentPage();
                 markPageVisible();
                 super.onPageCommitVisible(view, url);
             }
@@ -339,6 +368,7 @@ public final class SplashActivity extends Activity {
                 if (swipeRefreshLayout != null) {
                     swipeRefreshLayout.setRefreshing(false);
                 }
+                applyReaderProtectionForCurrentPage();
                 markPageVisible();
                 super.onPageFinished(view, url);
             }
@@ -365,6 +395,36 @@ public final class SplashActivity extends Activity {
                 showError();
             }
         });
+    }
+
+    private void applyReaderProtectionForCurrentPage() {
+        if (webView == null) {
+            return;
+        }
+        webView.evaluateJavascript(READER_PROTECTION_SCRIPT, null);
+    }
+
+    private void setReaderProtection(boolean enabled) {
+        if (readerProtectionEnabled == enabled) {
+            return;
+        }
+        readerProtectionEnabled = enabled;
+        Window window = getWindow();
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!enabled);
+        }
+    }
+
+    private final class ReaderSecurityBridge {
+        @JavascriptInterface
+        public void setReaderProtected(boolean enabled) {
+            runOnUiThread(() -> setReaderProtection(enabled));
+        }
     }
 
     private boolean handleSwipeBackGesture(View view, MotionEvent event) {
