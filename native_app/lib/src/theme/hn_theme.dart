@@ -36,6 +36,13 @@ abstract final class HnTheme {
         elevation: 0,
         centerTitle: false,
       ),
+      inputDecorationTheme: const InputDecorationTheme(
+        filled: true,
+        fillColor: HnColors.surfaceRaised,
+        border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: HnColors.outline)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: HnColors.outline)),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         height: 72,
         backgroundColor: HnColors.surface,
