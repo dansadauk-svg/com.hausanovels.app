@@ -1,0 +1,67 @@
+name: Build Hausa Novels Native Preview
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native_app/**'
+      - '.github/workflows/build-native-flutter.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Prepare generated Android runner
+        working-directory: native_app
+        shell: bash
+        run: |
+          BOOTSTRAP_DIR="$(mktemp -d)/hausa_novels"
+          flutter create --platforms=android --org ng.hausanovels --project-name hausa_novels "$BOOTSTRAP_DIR"
+          cp -R "$BOOTSTRAP_DIR/android" ./android
+          sed -i 's/ng\.hausanovels\.hausa_novels/ng.hausanovels.app/g' android/app/build.gradle android/app/build.gradle.kts 2>/dev/null || true
+          grep -R "applicationId.*ng.hausanovels.app" android/app
+
+      - name: Install dependencies
+        working-directory: native_app
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: native_app
+        run: flutter analyze
+
+      - name: Run tests
+        working-directory: native_app
+        run: flutter test
+
+      - name: Build test APK
+        working-directory: native_app
+        run: flutter build apk --debug
+
+      - name: Verify package name
+        shell: bash
+        run: |
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt" dump badging native_app/build/app/outputs/flutter-apk/app-debug.apk | grep "package: name='ng.hausanovels.app'"
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hausa-novels-native-preview-apk
+          path: native_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
