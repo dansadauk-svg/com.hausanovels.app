@@ -55,19 +55,7 @@ jobs:
 
       - name: Build test APK
         working-directory: native_app
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if flutter build apk --debug; then
-              exit 0
-            fi
-            if [[ "$attempt" -lt 3 ]]; then
-              delay=$((attempt * 30))
-              echo "Dependency service throttled the build; retrying in ${delay}s..."
-              sleep "$delay"
-            fi
-          done
-          exit 1
+        run: flutter build apk --debug
 
       - name: Verify package name
         shell: bash
