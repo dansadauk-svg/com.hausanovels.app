@@ -2,6 +2,11 @@ name: Build Hausa Novels Native Preview
 
 on:
   workflow_dispatch:
+  push:
+    branches: [native-flutter-foundation]
+    paths:
+      - 'native_app/**'
+      - '.github/workflows/build-native-flutter.yml'
   pull_request:
     branches: [main]
     paths:
