@@ -25,7 +25,20 @@ class _StartupScreen extends StatelessWidget {
   const _StartupScreen();
   @override
   Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_stories_rounded, size: 58, color: HnColors.gold), SizedBox(height: 22), CircularProgressIndicator()])),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image(
+                image: AssetImage('assets/branding/hausanovels-logo.png'),
+                width: 92,
+                height: 92,
+              ),
+              SizedBox(height: 22),
+              CircularProgressIndicator(color: HnColors.primary),
+            ],
+          ),
+        ),
       );
 }
 

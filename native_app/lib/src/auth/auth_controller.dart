@@ -28,16 +28,20 @@ class AuthController extends StateNotifier<AuthState> {
   final SessionStore _store;
 
   Future<void> restore() async {
-    final token = await _store.readToken();
-    if (token == null || token.isEmpty) {
-      state = const AuthState(status: AuthStatus.guest);
-      return;
-    }
     try {
+      final token = await _store.readToken();
+      if (token == null || token.isEmpty) {
+        state = const AuthState(status: AuthStatus.guest);
+        return;
+      }
       final response = await _api.dio.get<Map<String, dynamic>>('/auth/me');
       state = AuthState(status: AuthStatus.authenticated, user: UserSession.fromJson(response.data!['user'] as Map<String, dynamic>));
     } catch (_) {
-      await _store.clear();
+      try {
+        await _store.clear();
+      } catch (_) {
+        // A broken vendor keystore must not prevent the app from opening.
+      }
       state = const AuthState(status: AuthStatus.guest);
     }
   }
@@ -62,7 +66,11 @@ class AuthController extends StateNotifier<AuthState> {
     } catch (_) {
       // Local sign-out must still succeed when offline.
     }
-    await _store.clear();
+    try {
+      await _store.clear();
+    } catch (_) {
+      // The server token was already revoked; keep local sign-out usable.
+    }
     state = const AuthState(status: AuthStatus.guest);
   }
 }

@@ -1,9 +1,9 @@
-name: Build Hausa Novels Native Preview
+name: Build Hausa Novels Native Android
 
 on:
   workflow_dispatch:
   push:
-    branches: [native-flutter-foundation]
+    branches: [native-flutter-foundation, native-release-fix-work]
     paths:
       - 'native_app/**'
       - '.github/workflows/build-native-flutter.yml'
@@ -39,6 +39,8 @@ jobs:
           flutter create --platforms=android --org ng.hausanovels --project-name hausa_novels "$BOOTSTRAP_DIR"
           cp -R "$BOOTSTRAP_DIR/android" ./android
           sed -i 's/ng\.hausanovels\.hausa_novels/ng.hausanovels.app/g' android/app/build.gradle android/app/build.gradle.kts 2>/dev/null || true
+          sed -i 's/android:label="hausa_novels"/android:label="Hausa Novels"/' android/app/src/main/AndroidManifest.xml
+          cp -R android_branding/res/. android/app/src/main/res/
           grep -R "applicationId.*ng.hausanovels.app" android/app
 
       - name: Install dependencies
@@ -53,20 +55,24 @@ jobs:
         working-directory: native_app
         run: flutter test
 
-      - name: Build test APK
+      - name: Build optimized release APKs
         working-directory: native_app
-        run: flutter build apk --debug
+        run: flutter build apk --release --split-per-abi
 
       - name: Verify package name
         shell: bash
         run: |
-          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt" dump badging native_app/build/app/outputs/flutter-apk/app-debug.apk | grep "package: name='ng.hausanovels.app'"
+          AAPT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/aapt"
+          for apk in native_app/build/app/outputs/flutter-apk/app-*-release.apk; do
+            "$AAPT" dump badging "$apk" | grep "package: name='ng.hausanovels.app'"
+            "$AAPT" dump badging "$apk" | grep "application-label:'Hausa Novels'"
+          done
 
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: hausa-novels-native-preview-apk
-          path: native_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: hausa-novels-native-release-apks
+          path: native_app/build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
           retention-days: 14
 
