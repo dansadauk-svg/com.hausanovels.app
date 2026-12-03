@@ -74,7 +74,7 @@ class _HeroCard extends StatelessWidget {
   const _HeroCard();
   @override
   Widget build(BuildContext context) => Container(
-        height: 210,
+        constraints: const BoxConstraints(minHeight: 238),
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF123B31), Color(0xFF0C1426)]), border: Border.all(color: HnColors.outline)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
