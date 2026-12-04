@@ -40,8 +40,10 @@ jobs:
           cp -R "$BOOTSTRAP_DIR/android" ./android
           sed -i 's/ng\.hausanovels\.hausa_novels/ng.hausanovels.app/g' android/app/build.gradle android/app/build.gradle.kts 2>/dev/null || true
           sed -i 's/android:label="hausa_novels"/android:label="Hausa Novels"/' android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/a\        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3940256099942544~3347511713" />' android/app/src/main/AndroidManifest.xml
           cp -R android_branding/res/. android/app/src/main/res/
           grep -R "applicationId.*ng.hausanovels.app" android/app
+          grep -F "com.google.android.gms.ads.APPLICATION_ID" android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         working-directory: native_app
@@ -66,6 +68,7 @@ jobs:
           for apk in native_app/build/app/outputs/flutter-apk/app-*-release.apk; do
             "$AAPT" dump badging "$apk" | grep "package: name='ng.hausanovels.app'"
             "$AAPT" dump badging "$apk" | grep "application-label:'Hausa Novels'"
+            "$AAPT" dump xmltree "$apk" AndroidManifest.xml | grep -F "com.google.android.gms.ads.APPLICATION_ID"
           done
 
       - name: Upload test APK

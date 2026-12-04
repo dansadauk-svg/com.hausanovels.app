@@ -1,7 +1,7 @@
 name: hausa_novels
 description: Native Android client for Hausa Novels.
 publish_to: "none"
-version: 3.0.0+300
+version: 3.0.2+302
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
