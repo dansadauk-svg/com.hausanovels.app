@@ -1,0 +1,13 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  errors:
+    # Flutter 3.50 temporarily reports the SDK's standard Material import as
+    # deprecated while the Material package split is being rolled out.
+    deprecated_member_use: ignore
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    use_super_parameters: true
+
