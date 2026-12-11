@@ -47,7 +47,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 public final class SplashActivity extends Activity {
     private static final String TAG = "HausaNovelsApp";
     private static final String HOME_URL = "https://hausanovels.ng/?utm_source=android&app=1";
-    private static final String APP_USER_AGENT = "HausaNovelsApp/2.1.9";
+    private static final String APP_USER_AGENT = "HausaNovelsApp/2.1.10";
     private static final int FILE_CHOOSER_REQUEST_CODE = 7001;
     private static final long MIN_SPLASH_MS = 1600L;
     private static final long HIDE_DELAY_MS = 180L;
