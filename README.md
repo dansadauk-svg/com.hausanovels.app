@@ -1,4 +1,4 @@
-# HausaNovels Android TWA v2.1.9
+# HausaNovels Android WebView v2.1.10
 
 GitHub-ready Trusted Web Activity for `https://hausanovels.ng`.
 
@@ -17,7 +17,7 @@ GitHub-ready Trusted Web Activity for `https://hausanovels.ng`.
 ## Project settings
 
 - Package: `ng.hausanovels.app`
-- Version: `2.1.9` (`versionCode 219`)
+- Version: `2.1.10` (`versionCode 220`)
 
 ## Important GitHub update method
 
@@ -60,7 +60,7 @@ Add the SHA-256 certificate fingerprint for the build actually installed. For Pl
 
 Push the project contents to the root of a GitHub repository, then run:
 
-`Actions → Build HausaNovels WebView v2.1.9 → Run workflow`
+`Actions → Build HausaNovels WebView v2.1.10 → Run workflow`
 
 The workflow always produces a debug APK. To create signed release APK/AAB files, configure these repository secrets:
 
@@ -103,6 +103,6 @@ to succeed.
 This build replaces the visible TWA browser hand-off with a native WebView shell. The package name, version name, version code and signing secret names remain unchanged. The splash overlay stays in the same Activity and disappears only after the first HausaNovels page is visible. Google Sign-In still opens in the secure system browser and returns through the existing `hausanovels://oauth/callback` app bridge.
 
 
-## v2.1.9 Reader Protection
+## v2.1.10 Reader Protection
 
 Reader pages are protected inside the Android WebView. The app enables Android FLAG_SECURE while a chapter or complete-book reader is visible, disables recent-app screenshots on Android 13+, and blocks reader text selection, long-press copy menus, copy/cut, context menus, and drag selection. Normal pages are not protected, so screenshots still work outside the reader.
