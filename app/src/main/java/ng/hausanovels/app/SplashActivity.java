@@ -45,6 +45,13 @@ import android.window.OnBackInvokedDispatcher;
 
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 /**
  * Seamless HausaNovels launcher.
  *
@@ -55,7 +62,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 public final class SplashActivity extends Activity {
     private static final String TAG = "HausaNovelsApp";
     private static final String HOME_URL = "https://hausanovels.ng/?utm_source=android&app=1";
-    private static final String APP_USER_AGENT = "HausaNovelsApp/2.2.0";
+    private static final String APP_USER_AGENT = "HausaNovelsApp/2.2.2";
+    private static final String ADMOB_CONFIG_URL = "https://hausanovels.ng/wp-json/hausanovels/v1/admob/config";
     private static final int FILE_CHOOSER_REQUEST_CODE = 7001;
     private static final long MIN_SPLASH_MS = 1600L;
     private static final long HIDE_DELAY_MS = 180L;
@@ -88,6 +96,12 @@ public final class SplashActivity extends Activity {
     private boolean readerProtectionEnabled;
     private RewardedAd rewardedAd;
     private boolean rewardedAdLoading;
+    private boolean adsEnabled;
+    private boolean rewardedAdsEnabled;
+    private String rewardedUnitId = "";
+    private String pendingRewardType;
+    private int pendingRewardId;
+    private String pendingRewardNonce;
 
     private static final String READER_PROTECTION_SCRIPT =
             "(function(){try{"
@@ -129,7 +143,7 @@ public final class SplashActivity extends Activity {
 
         configureSwipeRefresh();
         configureWebView();
-        MobileAds.initialize(this, initializationStatus -> preloadRewardedAd());
+        MobileAds.initialize(this, initializationStatus -> fetchAdMobConfiguration());
         configureSystemBackNavigation();
         loadInitialIntent(getIntent());
     }
@@ -440,29 +454,70 @@ public final class SplashActivity extends Activity {
     }
 
     private void preloadRewardedAd() {
-        if (rewardedAd != null || rewardedAdLoading) {
+        if (!adsEnabled || !rewardedAdsEnabled || rewardedUnitId.isEmpty() || rewardedAd != null || rewardedAdLoading) {
             return;
         }
         rewardedAdLoading = true;
         RewardedAd.load(
                 this,
-                BuildConfig.ADMOB_REWARDED_ID,
+                rewardedUnitId,
                 new AdRequest.Builder().build(),
                 new RewardedAdLoadCallback() {
                     @Override
                     public void onAdLoaded(RewardedAd ad) {
                         rewardedAdLoading = false;
                         rewardedAd = ad;
+                        if (pendingRewardNonce != null) {
+                            showLoadedRewarded(pendingRewardType, pendingRewardId, pendingRewardNonce);
+                        }
                     }
 
                     @Override
                     public void onAdFailedToLoad(LoadAdError error) {
                         rewardedAdLoading = false;
                         rewardedAd = null;
+                        if (pendingRewardNonce != null) {
+                            notifyRewardPage("hnRewardedAdUnavailable", pendingRewardType, pendingRewardId, pendingRewardNonce);
+                            clearPendingReward();
+                        }
                         Log.w(TAG, "Rewarded ad failed to load: " + error.getMessage());
                     }
                 }
         );
+    }
+
+    private void fetchAdMobConfiguration() {
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(ADMOB_CONFIG_URL).openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(8000);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("User-Agent", APP_USER_AGENT);
+                if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IllegalStateException("HTTP " + connection.getResponseCode());
+                BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                StringBuilder body = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+                reader.close();
+                JSONObject config = new JSONObject(body.toString());
+                boolean enabled = config.optBoolean("enabled", false);
+                boolean rewardedEnabled = config.optBoolean("rewarded_enabled", false);
+                String unitId = config.optString("rewarded_unit_id", "").trim();
+                handler.post(() -> {
+                    adsEnabled = enabled;
+                    rewardedAdsEnabled = rewardedEnabled;
+                    rewardedUnitId = unitId;
+                    rewardedAd = null;
+                    if (adsEnabled && rewardedAdsEnabled && !rewardedUnitId.isEmpty()) preloadRewardedAd();
+                });
+            } catch (Exception error) {
+                Log.w(TAG, "AdMob configuration unavailable; ads remain disabled", error);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }, "hn-admob-config").start();
     }
 
     private void notifyRewardPage(String functionName, String contentType, int contentId, String nonce) {
@@ -475,6 +530,34 @@ public final class SplashActivity extends Activity {
         webView.evaluateJavascript(script, null);
     }
 
+    private void clearPendingReward() {
+        pendingRewardType = null;
+        pendingRewardId = 0;
+        pendingRewardNonce = null;
+    }
+
+    private void showLoadedRewarded(String contentType, int contentId, String nonce) {
+        RewardedAd ad = rewardedAd;
+        if (ad == null) return;
+        rewardedAd = null;
+        clearPendingReward();
+        final boolean[] earned = {false};
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override public void onAdDismissedFullScreenContent() {
+                if (!earned[0]) notifyRewardPage("hnRewardedAdCancelled", contentType, contentId, nonce);
+                preloadRewardedAd();
+            }
+            @Override public void onAdFailedToShowFullScreenContent(AdError error) {
+                notifyRewardPage("hnRewardedAdUnavailable", contentType, contentId, nonce);
+                preloadRewardedAd();
+            }
+        });
+        ad.show(SplashActivity.this, rewardItem -> {
+            earned[0] = true;
+            notifyRewardPage("hnRewardedAdCompleted", contentType, contentId, nonce);
+        });
+    }
+
     private final class RewardedAdsBridge {
         @JavascriptInterface
         public void showRewarded(String contentType, int contentId, String nonce) {
@@ -483,33 +566,18 @@ public final class SplashActivity extends Activity {
                 return;
             }
             runOnUiThread(() -> {
-                RewardedAd ad = rewardedAd;
-                if (ad == null) {
-                    preloadRewardedAd();
+                if (!adsEnabled || !rewardedAdsEnabled || rewardedUnitId.isEmpty()) {
                     notifyRewardPage("hnRewardedAdUnavailable", contentType, contentId, nonce);
                     return;
                 }
-                rewardedAd = null;
-                final boolean[] earned = {false};
-                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
-                    @Override
-                    public void onAdDismissedFullScreenContent() {
-                        if (!earned[0]) {
-                            notifyRewardPage("hnRewardedAdCancelled", contentType, contentId, nonce);
-                        }
-                        preloadRewardedAd();
-                    }
-
-                    @Override
-                    public void onAdFailedToShowFullScreenContent(AdError error) {
-                        notifyRewardPage("hnRewardedAdUnavailable", contentType, contentId, nonce);
-                        preloadRewardedAd();
-                    }
-                });
-                ad.show(SplashActivity.this, rewardItem -> {
-                    earned[0] = true;
-                    notifyRewardPage("hnRewardedAdCompleted", contentType, contentId, nonce);
-                });
+                if (rewardedAd == null) {
+                    pendingRewardType = contentType;
+                    pendingRewardId = contentId;
+                    pendingRewardNonce = nonce;
+                    preloadRewardedAd();
+                    return;
+                }
+                showLoadedRewarded(contentType, contentId, nonce);
             });
         }
     }

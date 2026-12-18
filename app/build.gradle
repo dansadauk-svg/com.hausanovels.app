@@ -18,14 +18,13 @@ android {
         applicationId "ng.hausanovels.app"
         minSdk 23
         targetSdk 36
-        versionCode 221
-        versionName "2.2.0"
+        versionCode 223
+        versionName "2.2.2"
 
         manifestPlaceholders = [
                 admobApplicationId: project.findProperty("HN_ADMOB_APP_ID")
-                        ?: "ca-app-pub-3940256099942544~3347511713"
+                        ?: "ca-app-pub-4191245544212588~7729248836"
         ]
-        buildConfigField "String", "ADMOB_REWARDED_ID", "\"${project.findProperty('HN_ADMOB_REWARDED_ID') ?: 'ca-app-pub-3940256099942544/5224354917'}\""
     }
 
     buildFeatures {
