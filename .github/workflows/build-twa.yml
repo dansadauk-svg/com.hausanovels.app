@@ -1,4 +1,4 @@
-name: Build HausaNovels WebView v2.1.10
+name: Build HausaNovels WebView v2.2.0
 
 on:
   workflow_dispatch:
@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: python3 tools/prepare_clean_source.py
 
-      - name: Validate seamless v2.1.10 source
+      - name: Validate rewarded-access v2.2.0 source
         shell: bash
         run: python3 tools/verify_android_resources.py
 
@@ -97,6 +97,9 @@ jobs:
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Build clean debug APK
+        env:
+          ORG_GRADLE_PROJECT_HN_ADMOB_APP_ID: ${{ secrets.HN_ADMOB_APP_ID }}
+          ORG_GRADLE_PROJECT_HN_ADMOB_REWARDED_ID: ${{ secrets.HN_ADMOB_REWARDED_ID }}
         shell: bash
         run: gradle --no-daemon --stacktrace clean assembleDebug
 
@@ -149,6 +152,9 @@ jobs:
 
       - name: Build signed release APK and AAB
         if: steps.signing.outputs.enabled == 'true'
+        env:
+          ORG_GRADLE_PROJECT_HN_ADMOB_APP_ID: ${{ secrets.HN_ADMOB_APP_ID }}
+          ORG_GRADLE_PROJECT_HN_ADMOB_REWARDED_ID: ${{ secrets.HN_ADMOB_REWARDED_ID }}
         shell: bash
         run: gradle --no-daemon --stacktrace assembleRelease bundleRelease
 
@@ -192,7 +198,7 @@ jobs:
       - name: Upload debug build
         uses: actions/upload-artifact@v4
         with:
-          name: hausanovels-webview-v2.1.10-debug
+          name: hausanovels-webview-v2.2.0-debug
           if-no-files-found: error
           retention-days: 14
           path: |
@@ -204,7 +210,7 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: hausanovels-webview-v2.1.10-release
+          name: hausanovels-webview-v2.2.0-release
           if-no-files-found: error
           retention-days: 30
           path: |
