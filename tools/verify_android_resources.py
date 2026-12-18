@@ -62,8 +62,8 @@ app_gradle_text = APP_GRADLE.read_text(errors="replace")
 for required in (
     f'namespace "{EXPECTED_PACKAGE}"',
     f'applicationId "{EXPECTED_PACKAGE}"',
-    'versionCode 220',
-    'versionName "2.1.10"',
+    'versionCode 221',
+    'versionName "2.2.0"',
 ):
     if required not in app_gradle_text:
         errors.append(f"Missing Gradle setting: {required}")
@@ -72,6 +72,8 @@ if "androidbrowserhelper" in app_gradle_text:
     errors.append("TWA androidbrowserhelper dependency must not be present in the seamless WebView build")
 if "androidx.swiperefreshlayout:swiperefreshlayout" not in app_gradle_text:
     errors.append("SwipeRefreshLayout dependency is required for pull-to-refresh")
+if "com.google.android.gms:play-services-ads" not in app_gradle_text:
+    errors.append("Google Mobile Ads dependency is required for rewarded access")
 
 # Resource definitions from values XML and file-based resource directories.
 definitions: dict[str, set[str]] = {}
@@ -171,4 +173,4 @@ if errors:
         print(error, file=sys.stderr)
     raise SystemExit(1)
 
-print("HausaNovels v2.1.10 seamless WebView package, manifest and Android resources verified.")
+print("HausaNovels v2.2.0 rewarded-access WebView package, manifest and Android resources verified.")

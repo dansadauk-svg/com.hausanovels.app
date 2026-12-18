@@ -32,6 +32,14 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -47,7 +55,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 public final class SplashActivity extends Activity {
     private static final String TAG = "HausaNovelsApp";
     private static final String HOME_URL = "https://hausanovels.ng/?utm_source=android&app=1";
-    private static final String APP_USER_AGENT = "HausaNovelsApp/2.1.10";
+    private static final String APP_USER_AGENT = "HausaNovelsApp/2.2.0";
     private static final int FILE_CHOOSER_REQUEST_CODE = 7001;
     private static final long MIN_SPLASH_MS = 1600L;
     private static final long HIDE_DELAY_MS = 180L;
@@ -78,6 +86,8 @@ public final class SplashActivity extends Activity {
     private boolean edgeSwipeHandled;
     private OnBackInvokedCallback backInvokedCallback;
     private boolean readerProtectionEnabled;
+    private RewardedAd rewardedAd;
+    private boolean rewardedAdLoading;
 
     private static final String READER_PROTECTION_SCRIPT =
             "(function(){try{"
@@ -119,6 +129,7 @@ public final class SplashActivity extends Activity {
 
         configureSwipeRefresh();
         configureWebView();
+        MobileAds.initialize(this, initializationStatus -> preloadRewardedAd());
         configureSystemBackNavigation();
         loadInitialIntent(getIntent());
     }
@@ -266,6 +277,7 @@ public final class SplashActivity extends Activity {
         webView.setOnTouchListener(this::handleSwipeBackGesture);
         webView.setOnLongClickListener(view -> readerProtectionEnabled);
         webView.addJavascriptInterface(new ReaderSecurityBridge(), "HausaNovelsSecurity");
+        webView.addJavascriptInterface(new RewardedAdsBridge(), "HausaNovelsAds");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -424,6 +436,81 @@ public final class SplashActivity extends Activity {
         @JavascriptInterface
         public void setReaderProtected(boolean enabled) {
             runOnUiThread(() -> setReaderProtection(enabled));
+        }
+    }
+
+    private void preloadRewardedAd() {
+        if (rewardedAd != null || rewardedAdLoading) {
+            return;
+        }
+        rewardedAdLoading = true;
+        RewardedAd.load(
+                this,
+                BuildConfig.ADMOB_REWARDED_ID,
+                new AdRequest.Builder().build(),
+                new RewardedAdLoadCallback() {
+                    @Override
+                    public void onAdLoaded(RewardedAd ad) {
+                        rewardedAdLoading = false;
+                        rewardedAd = ad;
+                    }
+
+                    @Override
+                    public void onAdFailedToLoad(LoadAdError error) {
+                        rewardedAdLoading = false;
+                        rewardedAd = null;
+                        Log.w(TAG, "Rewarded ad failed to load: " + error.getMessage());
+                    }
+                }
+        );
+    }
+
+    private void notifyRewardPage(String functionName, String contentType, int contentId, String nonce) {
+        if (webView == null) {
+            return;
+        }
+        String script = "if(window." + functionName + "){window." + functionName + "("
+                + org.json.JSONObject.quote(contentType) + "," + contentId + ","
+                + org.json.JSONObject.quote(nonce) + ");}";
+        webView.evaluateJavascript(script, null);
+    }
+
+    private final class RewardedAdsBridge {
+        @JavascriptInterface
+        public void showRewarded(String contentType, int contentId, String nonce) {
+            if (!("chapter".equals(contentType) || "book".equals(contentType) || "audio".equals(contentType))
+                    || contentId < 1 || nonce == null || nonce.length() < 8) {
+                return;
+            }
+            runOnUiThread(() -> {
+                RewardedAd ad = rewardedAd;
+                if (ad == null) {
+                    preloadRewardedAd();
+                    notifyRewardPage("hnRewardedAdUnavailable", contentType, contentId, nonce);
+                    return;
+                }
+                rewardedAd = null;
+                final boolean[] earned = {false};
+                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override
+                    public void onAdDismissedFullScreenContent() {
+                        if (!earned[0]) {
+                            notifyRewardPage("hnRewardedAdCancelled", contentType, contentId, nonce);
+                        }
+                        preloadRewardedAd();
+                    }
+
+                    @Override
+                    public void onAdFailedToShowFullScreenContent(AdError error) {
+                        notifyRewardPage("hnRewardedAdUnavailable", contentType, contentId, nonce);
+                        preloadRewardedAd();
+                    }
+                });
+                ad.show(SplashActivity.this, rewardItem -> {
+                    earned[0] = true;
+                    notifyRewardPage("hnRewardedAdCompleted", contentType, contentId, nonce);
+                });
+            });
         }
     }
 

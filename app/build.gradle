@@ -18,8 +18,18 @@ android {
         applicationId "ng.hausanovels.app"
         minSdk 23
         targetSdk 36
-        versionCode 220
-        versionName "2.1.10"
+        versionCode 221
+        versionName "2.2.0"
+
+        manifestPlaceholders = [
+                admobApplicationId: project.findProperty("HN_ADMOB_APP_ID")
+                        ?: "ca-app-pub-3940256099942544~3347511713"
+        ]
+        buildConfigField "String", "ADMOB_REWARDED_ID", "\"${project.findProperty('HN_ADMOB_REWARDED_ID') ?: 'ca-app-pub-3940256099942544/5224354917'}\""
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     signingConfigs {
@@ -61,6 +71,7 @@ android {
 
 dependencies {
     implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
+    implementation "com.google.android.gms:play-services-ads:23.6.0"
 }
 
 // Safety net for repositories that were updated through GitHub's browser uploader.
