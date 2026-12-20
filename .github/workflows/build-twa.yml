@@ -1,4 +1,4 @@
-name: Build HausaNovels WebView v2.2.0
+name: Build HausaNovels WebView v2.2.3
 
 on:
   workflow_dispatch:
@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: python3 tools/prepare_clean_source.py
 
-      - name: Validate rewarded-access v2.2.0 source
+      - name: Validate Play protection v2.2.3 source
         shell: bash
         run: python3 tools/verify_android_resources.py
 
@@ -198,7 +198,7 @@ jobs:
       - name: Upload debug build
         uses: actions/upload-artifact@v4
         with:
-          name: hausanovels-webview-v2.2.0-debug
+          name: hausanovels-webview-v2.2.3-debug
           if-no-files-found: error
           retention-days: 14
           path: |
@@ -210,7 +210,7 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: hausanovels-webview-v2.2.0-release
+          name: hausanovels-webview-v2.2.3-release
           if-no-files-found: error
           retention-days: 30
           path: |
