@@ -62,8 +62,9 @@ app_gradle_text = APP_GRADLE.read_text(errors="replace")
 for required in (
     f'namespace "{EXPECTED_PACKAGE}"',
     f'applicationId "{EXPECTED_PACKAGE}"',
-    'versionCode 223',
-    'versionName "2.2.2"',
+    'minSdk 24',
+    'versionCode 224',
+    'versionName "2.2.3"',
 ):
     if required not in app_gradle_text:
         errors.append(f"Missing Gradle setting: {required}")
@@ -173,4 +174,4 @@ if errors:
         print(error, file=sys.stderr)
     raise SystemExit(1)
 
-print("HausaNovels v2.2.2 rewarded-ad readiness package, manifest and Android resources verified.")
+print("HausaNovels v2.2.3 Play-protection compatible package, manifest and Android resources verified.")
